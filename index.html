@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palio EDX gêmeo mecânico</title>
+<meta name="claude:search" content="Laboratório 3D interativo de um Fiat Palio 1997 1.0 EDX de quatro portas: carroceria removível, motor com pistões, bielas, virabrequim e válvulas animados nos quatro tempos, embreagem com pedal, câmbio de 5 marchas e diferencial com as relações do manual, suspensão, freios, fluidos e oficina de desmontagem guiada. Interface escura de software de engenharia com destaques âmbar, fichas técnicas com fontes e níveis de confiança. Gêmeo digital, simulador mecânico, vista explodida, cortes técnicos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+<div id="app">
+  <div id="view"></div>
+  <div id="boot">
+    <div class="boot-t">Fiat Palio 1997 · 1.0 EDX 4 portas</div>
+    <div class="boot-s" id="boot-msg">Montando o veículo…</div>
+  </div>
+
+  <header id="top">
+    <div class="brand">
+      <div class="brand-t">Palio 1997 <span>1.0 EDX</span></div>
+      <div class="brand-s">Gêmeo mecânico digital · motor 178A3011 · IAW-1G7</div>
+    </div>
+    <nav id="modes" class="scroll" aria-label="Modos"></nav>
+    <div class="search">
+      <input id="q" type="search" placeholder="Buscar peça ou perguntar: onde fica o alternador?" autocomplete="off" aria-label="Busca global">
+      <div id="qres" class="qres" hidden></div>
+    </div>
+  </header>
+
+  <aside id="left" class="panel"></aside>
+  <aside id="right" class="panel" hidden></aside>
+
+  <div id="tools" class="panel tools" role="toolbar" aria-label="Ferramentas"></div>
+  <section id="console" class="panel"></section>
+  <nav class="mtabs" id="mtabs" aria-label="Painéis"><button data-p="left" aria-pressed="true">Controles</button><button data-p="console" aria-pressed="false">Simulação</button><button data-p="none" aria-pressed="false">Só o 3D</button></nav>
+
+  <footer id="status">
+    <span id="fid" class="fid"></span>
+    <span class="legend">
+      <i class="st st-CONFIRMADA">confirmada</i><i class="st st-CORROBORADA">corroborada</i><i class="st st-INFERIDA">inferida</i><i class="st st-APROXIMADA">aproximada</i><i class="st st-DESCONHECIDA">desconhecida</i>
+    </span>
+    <button id="docsBtn" class="link">Base técnica e fontes</button>
+    <span id="fps" class="mono"></span>
+  </footer>
+
+  <div id="docs" class="overlay" hidden>
+    <div class="ov-card">
+      <div class="ov-head"><h2>Base técnica do Palio 1.0 EDX</h2><button class="x" id="docsClose" aria-label="Fechar">×</button></div>
+      <nav class="ov-tabs scroll" id="docTabs"></nav>
+      <div class="ov-body" id="docBody"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast" hidden></div>
+</div>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>
