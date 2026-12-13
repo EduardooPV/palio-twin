@@ -115,4 +115,8 @@ Pendências conhecidas:
 
 ## Aviso
 
-Projeto de estudo, sem vínculo com a Fiat. Fiat e Palio são marcas de seus titulares. A reconstrução 3D é aproximada e não substitui o manual de oficina ou a conferência no veículo. Ainda não há licença definida para o código.
+Projeto de estudo, sem vínculo com a Fiat. Fiat e Palio são marcas de seus titulares. A reconstrução 3D é aproximada e não substitui o manual de oficina ou a conferência no veículo.
+
+## Licença
+
+O código é distribuído sob a [licença MIT](LICENSE). Ela cobre o código deste repositório; o conteúdo técnico extraído dos manuais e do catálogo continua pertencendo aos seus titulares e serve aqui como referência de estudo.
