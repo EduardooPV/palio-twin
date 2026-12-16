@@ -10,7 +10,8 @@ import { App, SYSTEM_LABEL } from '../app';
 import { $, esc, norm, toast } from './dom';
 import { chip } from './sheet';
 import { setSheetTab } from './sheet';
-import { startProcedure, startRoute } from './panels';
+import { startProcedure } from './panels';
+import { startRoute } from './learn';
 
 type Intent = 'onde' | 'mostrar' | 'como' | 'conexoes' | 'movimenta' | 'move' | 'forca' | 'embreagem' | 'cambio' | 'quatro' | 'remover' | null;
 

@@ -4,7 +4,7 @@
 import type { SystemModule } from './contract';
 
 type Mod = Record<string, unknown>;
-const files = import.meta.glob<Mod>(['./body.ts', './engine.ts', './transmission.ts', './chassis.ts', './fluids.ts'], { eager: true });
+const files = import.meta.glob<Mod>(['./body.ts', './engine.ts', './transmission.ts', './chassis.ts', './fluids.ts', './details.ts'], { eager: true });
 
 const ORDER: [string, string][] = [
   ['./body.ts', 'bodyModule'],
@@ -12,6 +12,7 @@ const ORDER: [string, string][] = [
   ['./transmission.ts', 'transmissionModule'],
   ['./chassis.ts', 'chassisModule'],
   ['./fluids.ts', 'fluidsModule'],
+  ['./details.ts', 'detailsModule'],
 ];
 
 export const MODULES: SystemModule[] = [];

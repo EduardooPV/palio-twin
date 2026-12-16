@@ -31,7 +31,7 @@ export function renderSheet(app: App) {
   <div class="sheet-head">
     <div class="crumb">${p.path.map(esc).join(' › ')}</div>
     <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap">
-      <h2>${esc(p.name)}</h2><button class="x" data-a="close" aria-label="Fechar ficha">×</button>
+      <h2>${esc(p.name)}</h2><div class="row" style="flex-wrap:nowrap;gap:4px"><button class="pbtn" data-col="right" aria-label="Recolher ficha" title="Recolher">–</button><button class="x" data-a="close" aria-label="Fechar ficha">×</button></div>
     </div>
     <div class="sub">${[p.technical, p.popular && p.popular !== p.name ? 'popular: ' + p.popular : ''].filter(Boolean).map(esc).join(' · ')}</div>
     <div class="tabs" role="tablist">${(['ficha', 'aprender', 'conexoes', 'fontes'] as const).map(t => `<button data-tab="${t}" aria-pressed="${tab === t}">${{ ficha: 'Ficha', aprender: 'Aprender', conexoes: 'Conexões', fontes: 'Fontes' }[t]}</button>`).join('')}</div>

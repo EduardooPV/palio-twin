@@ -354,7 +354,7 @@ function doorShell(C: BuildCtx, g: THREE.Object3D, bottom: P2[], side: Side, n: 
 
 function windowParts(C: BuildCtx, g: THREE.Object3D, side: Side, x0: number, x1: number, top: (x: number) => number, outline: P2[]) {
   C.mesh(g, sidePanel(sampleX(x0, x1, 24, belt), top, 30, 10, side, -0.014), 'glass', { name: 'vidro' });
-  C.mesh(g, tube(onSide(outline, side, -0.004), 0.011, Math.max(48, outline.length * 2), 8), 'paint', { name: 'moldura do vidro' });
+  C.mesh(g, tube(onSide(outline, side, -0.004), 0.011, Math.max(48, outline.length * 2), 8), 'blackPlastic', { name: 'moldura do vidro (borracha de vedação)' });
   C.mesh(g, tube(onSide(sampleX(x0, x1, 20, x => belt(x) + 0.004), side, 0.002), 0.006, 40, 6), 'rubber', { name: 'friso de vedação' });
 }
 
@@ -556,7 +556,7 @@ function buildTailgate(C: BuildCtx, root: THREE.Group) {
   for (let k = 1; k <= K; k++) { const v = k / K; add(1, v, 1, lerp(-0.03, 1.06, v)); }
   for (let k = 1; k <= K; k++) { const s = lerp(1, -1, k / K); add(s, 1, s, 1.06); }
   for (let k = 1; k <= K; k++) { const v = 1 - k / K; add(-1, v, -1, lerp(-0.03, 1.06, v)); }
-  C.mesh(g, ruled(loopIn, loopOut, 2), 'paint', { name: 'moldura do vidro' });
+  C.mesh(g, ruled(loopIn, loopOut, 2), 'blackPlastic', { name: 'moldura do vidro (borracha de vedação)' });
   const hdl = rbox(0.022, 0.035, 0.16, 0.006);
   hdl.translate(tailX(0.83, 0) - 0.008, 0.83, 0);
   C.mesh(g, hdl, 'blackPlastic', { name: 'puxador' });

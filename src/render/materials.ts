@@ -52,6 +52,27 @@ const defs: Record<MatKey, THREE.MeshPhysicalMaterialParameters> = {
 
 const base = new Map<MatKey, THREE.MeshPhysicalMaterial>();
 
+/** Cores de pintura oferecidas (tons aproximados dos anos 90). */
+export const PAINTS: { id: string; label: string; hex: number }[] = [
+  { id: 'grafite', label: 'Cinza grafite', hex: 0x8a8f95 },
+  { id: 'prata', label: 'Prata metálico', hex: 0xb9bdc2 },
+  { id: 'vermelho', label: 'Vermelho', hex: 0xb3201c },
+  { id: 'azul', label: 'Azul', hex: 0x243f86 },
+  { id: 'branco', label: 'Branco', hex: 0xe8e8e4 },
+  { id: 'preto', label: 'Preto', hex: 0x15161a },
+  { id: 'verde', label: 'Verde', hex: 0x2d5a3f },
+];
+let paintHex = (() => { try { const v = localStorage.getItem('palio.paint.v1'); const p = PAINTS.find(x => x.id === v); if (p) return p.hex; } catch { /* sem armazenamento */ } return PAINTS[0].hex; })();
+const paintMats: THREE.MeshPhysicalMaterial[] = [];
+const shade = (hex: number, k: number) => new THREE.Color(hex).multiplyScalar(k);
+export const currentPaint = () => paintHex;
+/** Troca a cor de toda a carroceria (todos os materiais 'paint'/'paintDark' já criados). */
+export function setPaint(hex: number) {
+  paintHex = hex;
+  try { localStorage.setItem('palio.paint.v1', PAINTS.find(p => p.hex === hex)?.id ?? ''); } catch { /* sem armazenamento */ }
+  for (const m of paintMats) m.color.copy(m.userData.key === 'paintDark' ? shade(hex, 0.66) : new THREE.Color(hex));
+}
+
 /** Plano de corte global (compartilhado por todos os materiais). */
 export const clipPlanes: THREE.Plane[] = [];
 export const CAP_COLOR = new THREE.Color(0xff8a1e);
@@ -79,6 +100,10 @@ export function mat(k: MatKey, opts: { cap?: boolean; color?: number } = {}): TH
   const c = m.clone();
   if (opts.color !== undefined) c.color.setHex(opts.color);
   c.userData.key = k;
+  if (k === 'paint' || k === 'paintDark') {
+    if (!opts.color) c.color.copy(k === 'paintDark' ? shade(paintHex, 0.66) : new THREE.Color(paintHex));
+    if (!opts.color) paintMats.push(c);
+  }
   c.userData.baseOpacity = c.opacity;
   c.userData.baseTransparent = c.transparent;
   c.userData.baseEmissive = (c.emissive as THREE.Color).getHex();

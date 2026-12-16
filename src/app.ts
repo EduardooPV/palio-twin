@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { Engine3D } from './render/scene';
+import { Scenery } from './render/scenery';
+import { AudioEngine } from './audio/audio';
 import { PartIndex, applyTransforms, applyVisuals, type PartHandle } from './render/parts';
 import { clipPlanes, CAP_ON } from './render/materials';
 import { registry } from './core/registry';
@@ -47,6 +49,8 @@ export const SYSTEM_LABEL: Record<SystemId, string> = {
 
 export class App {
   e3: Engine3D;
+  scenery: Scenery;
+  audio = new AudioEngine();
   idx = new PartIndex();
   sim = new SimModel();
   frame!: SimFrame;
@@ -54,6 +58,8 @@ export class App {
   root = new THREE.Group();
   related = new Set<string>();
   routeGhost = new Set<string>();
+  lessonSolid = new Set<string>();
+  live = new Set<string>();
   tc: TransformControls;
   proxy = new THREE.Object3D();
   private drag: { proxyStart: THREE.Matrix4; userStart: THREE.Matrix4; h: PartHandle } | null = null;
@@ -74,6 +80,7 @@ export class App {
 
   constructor(host: HTMLElement) {
     this.e3 = new Engine3D(host);
+    this.scenery = new Scenery(this.e3);
     this.e3.scene.add(this.root);
     this.root.name = 'veiculo';
     this.tc = new TransformControls(this.e3.camera, this.e3.renderer.domElement);
@@ -221,6 +228,7 @@ export class App {
     for (const h of this.idx.map.values()) { h.user.identity(); h.benchTarget = null; }
     store.s.hidden.clear(); store.s.ghost.clear(); store.s.removed.clear();
     this.routeGhost.clear();
+    this.lessonSolid.clear();
     this.benchSlots = 0;
     store.s.isolated = null;
     store.s.explode = 0;
@@ -240,6 +248,7 @@ export class App {
     store.s.isolated = null;
     store.s.flowPath = [];
     this.routeGhost.clear();
+    this.lessonSolid.clear();
     this.related.clear();
     this.procedure = null;
     this.route = null;
@@ -400,6 +409,7 @@ export class App {
       case 'state': this.setVehicleState(v as any); break;
       case 'flow': this.activeFlows.add(v); flowApi?.set(v, true); break;
       case 'path': this.torquePath(v); break;
+      case 'brakeOn': sim.brakePedal = 0.6; break;
     }
     store.emit('sim.cmd');
   }
@@ -418,6 +428,8 @@ export class App {
     this.frame = this.sim.step(st, dt);
     if (this.sim.drive.stalled && st.sim.state !== 'desligado' && !this.stallWarned) { this.stallWarned = true; this.onStall?.(); }
     if (!this.sim.drive.stalled) this.stallWarned = false;
+    this.scenery.update(this.frame.dt, this.frame.drive.speed);
+    this.audio.update(this.frame);
     for (const m of this.modules) { try { m.update?.(this.frame); } catch (err) { console.error(m.id, err); m.update = undefined; } }
     // explosão: só conjuntos do modo atual, ou tudo
     const def = MODES.find(x => x.id === st.mode)!;
@@ -428,7 +440,7 @@ export class App {
     applyVisuals(this.idx, {
       selected: st.selected, hover: st.hover, related: this.related, flow,
       hidden: st.hidden, ghost, hiddenSystems: st.hiddenSystems, ghostSystems: st.ghostSystems,
-      isolated: st.isolated ? new Set(st.isolated) : null, pulse: performance.now() / 1000,
+      isolated: st.isolated ? new Set(st.isolated) : null, solid: this.lessonSolid, live: this.live, pulse: performance.now() / 1000,
     });
     if (this.ptrDirty && !this.down) {
       this.ptrDirty = false;
