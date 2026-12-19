@@ -3,8 +3,10 @@ import { registry } from '../core/registry';
 import { store, type Gear } from '../core/store';
 import type { ModeId, SystemId } from '../core/types';
 import { spec } from '../data/spec';
-import { PROCEDURES, ROUTES } from '../data/content';
+import { PROCEDURES } from '../data/content';
+import { bindLearn, learnPanel, lessonWantsEngine, updateLive } from './learn';
 import { VIEWS } from '../render/scene';
+import { PAINTS, currentPaint, setPaint } from '../render/materials';
 import { PHASE_LABEL } from '../sim/engine';
 import { speedAt } from '../sim/driveline';
 import { DRIVE } from '../sim/model';
@@ -37,7 +39,6 @@ export function renderModes(app: App) {
   const nav = $('#modes');
   nav.innerHTML = MODES.map(m => `<button data-m="${m.id}" aria-pressed="${store.s.mode === m.id}">${esc(m.label)}</button>`).join('');
   nav.querySelectorAll<HTMLButtonElement>('button').forEach(b => b.onclick = () => app.setMode(b.dataset.m as ModeId));
-  $('#fid').textContent = MODES.find(m => m.id === store.s.mode)!.fidelity;
 }
 
 // ------------------------------------------------------------------ ferramentas
@@ -68,58 +69,76 @@ export function renderTools(app: App) {
 }
 
 // ------------------------------------------------------------------ painel esquerdo
+const secOpen = new Map<string, boolean>();
+/** Seção recolhível; lembra se estava aberta entre renderizações. */
+function sec(id: string, title: string, inner: string, def = false, badge = '') {
+  const open = secOpen.get(id) ?? def;
+  return `<details class="sec" data-sec-id="${id}" ${open ? 'open' : ''}><summary><span>${esc(title)}${badge ? `<small>${esc(badge)}</small>` : ''}</span></summary><div class="sb">${inner}</div></details>`;
+}
+
 export function renderLeft(app: App) {
-  const el = $('#left');
+  const el = $('#leftBody');
   const m = store.s.mode;
-  const views = MODE_VIEWS[m].map(v => `<button class="btn" data-v="${v}">${esc(VIEWS[v].label)}</button>`).join('');
-  let html = `<h3>Vistas</h3><div class="grid2">${views}</div>`;
-  if (m === 'veiculo') html += vehicleBlock();
-  if (m === 'motor') html += `<h3>Motor 178A3011 · 1.0 mpi 8V</h3>
-    <div class="grid2"><button class="btn" data-q="ghostEngine">Bloco e cabeçote transparentes</button><button class="btn" data-q="isoEngine">Isolar o motor</button></div>
-    <p class="note">Diagrama de distribuição (MAN PDF 237): admissão abre 9° antes do PMS e fecha 29,5° após o PMI; escape abre 38,5° antes do PMI e fecha no PMS. Folga a frio 0,30 / 0,40 mm. ${chip('CONFIRMADA')}</p>
-    <p class="note">Comprimento de biela e passo entre cilindros não documentados: geometria ${chip('APROXIMADA')}; a curva de posição do pistão usa a biela-manivela exata com esses valores.</p>`;
-  if (m === 'transmissao') html += `<h3>Conjunto</h3><div class="grid2"><button class="btn" data-q="ghostCase">Carcaça transparente</button><button class="btn" data-q="isoTrans">Isolar transmissão</button><button class="btn" data-q="pathTorque">Caminho do torque</button><button class="btn" data-q="pathPedal">O que o pedal aciona</button></div>
-    <p class="note">Acionamento por cabo e monodisco a seco: ${chip('INFERIDA')} (catálogo de outro mercado). Auto-regulável sem curso morto: ${chip('CONFIRMADA')}.</p>`;
-  if (m === 'fluidos') html += `<h3>Circuitos animados</h3><div class="grid2">${Object.keys(FLOW_LABEL).map(k => `<button class="btn" data-flow="${k}" aria-pressed="${app.activeFlows.has(k)}">${esc(FLOW_LABEL[k])}</button>`).join('')}</div>`;
-  if (m === 'oficina') html += workshopBlock(app);
-  if (m === 'componentes') html += libraryBlock();
-  if (m === 'aprendizado') html += routesBlock(app);
-  if (m !== 'componentes' && m !== 'aprendizado') html += systemsBlock() + explodeBlock(app) + sectionBlock(app);
+  $('#leftT').textContent = MODES.find(x => x.id === m)!.label;
+  const views = `<div class="grid2">${MODE_VIEWS[m].map(v => `<button class="btn" data-v="${v}">${esc(VIEWS[v].label)}</button>`).join('')}</div>`;
+  let html = '';
+  if (m === 'aprendizado') html = learnPanel(app) + sec('views', 'Vistas', views);
+  else {
+    if (m === 'veiculo') html += sec('body', 'Carroceria', vehicleBlock(), true);
+    if (m === 'motor') html += sec('eng', 'Motor 178A3011 · 1.0 mpi 8V', `<div class="grid2"><button class="btn" data-q="ghostEngine">Bloco e cabeçote transparentes</button><button class="btn" data-q="isoEngine">Isolar o motor</button></div>`, true);
+    if (m === 'transmissao') html += sec('trans', 'Conjunto', `<div class="grid2"><button class="btn" data-q="ghostCase">Carcaça transparente</button><button class="btn" data-q="isoTrans">Isolar transmissão</button><button class="btn" data-q="pathTorque">Caminho do torque</button><button class="btn" data-q="pathPedal">O que o pedal aciona</button></div>`, true);
+    if (m === 'fluidos') html += sec('flow', 'Circuitos animados', `<div class="grid2">${Object.keys(FLOW_LABEL).map(k => `<button class="btn" data-flow="${k}" aria-pressed="${app.activeFlows.has(k)}">${esc(FLOW_LABEL[k])}</button>`).join('')}</div>`, true);
+    if (m === 'oficina') html += sec('shop', 'Desmontagem', workshopBlock(app), true);
+    if (m === 'componentes') html += sec('lib', `Biblioteca (${registry.parts.size} peças)`, libraryBlock(), true);
+    html += sec('views', 'Vistas', views, m !== 'componentes' && m !== 'oficina');
+    if (m !== 'componentes') html += sec('sys', 'Sistemas', systemsBlock()) + sec('exp', 'Vista explodida', explodeBlock(app)) + sec('cut', 'Corte técnico', sectionBlock(app));
+    const about = aboutBlock(m);
+    if (about) html += sec('about', 'Sobre este modo', about);
+  }
   el.innerHTML = html;
+  el.querySelectorAll<HTMLDetailsElement>('details.sec').forEach(d => d.addEventListener('toggle', () => secOpen.set(d.dataset.secId!, d.open)));
   bindLeft(app, el);
+}
+
+function aboutBlock(m: ModeId) {
+  const def = MODES.find(x => x.id === m)!;
+  if (m === 'veiculo' || m === 'componentes') return '';
+  let h = `<p>${esc(def.fidelity)}</p>`;
+  if (m === 'motor') h += `<p>Diagrama de distribuição (MAN PDF 237): admissão abre 9° antes do PMS e fecha 29,5° após o PMI; escape abre 38,5° antes do PMI e fecha no PMS. Folga a frio 0,30 / 0,40 mm. ${chip('CONFIRMADA')}</p><p>Comprimento de biela e passo entre cilindros não documentados: geometria ${chip('APROXIMADA')}.</p>`;
+  if (m === 'transmissao') h += `<p>Acionamento por cabo e monodisco a seco: ${chip('INFERIDA')} (catálogo de outro mercado). Auto-regulável sem curso morto: ${chip('CONFIRMADA')}.</p>`;
+  return `<div class="about">${h}</div>`;
 }
 
 function vehicleBlock() {
   const bm = store.s.hiddenSystems.has('carroceria') ? 'oculta' : store.s.ghostSystems.has('carroceria') ? 'transparente' : 'solida';
   const removed = store.s.removed.has('carr.capo');
-  return `<h3>Carroceria</h3>
-  <div class="seg">${(['solida', 'transparente', 'oculta'] as const).map(x => `<button data-body="${x}" aria-pressed="${bm === x}">${{ solida: 'Sólida', transparente: 'Transparente', oculta: 'Oculta' }[x]}</button>`).join('')}</div>
+  const cur = currentPaint();
+  const paints = `<div class="swatches" role="group" aria-label="Cor da carroceria">${PAINTS.map(p => `<button class="sw" data-paint="${p.id}" aria-pressed="${p.hex === cur}" title="${esc(p.label)}" aria-label="${esc(p.label)}" style="--c:#${p.hex.toString(16).padStart(6, '0')}"></button>`).join('')}</div>`;
+  return `<div class="seg">${(['solida', 'transparente', 'oculta'] as const).map(x => `<button data-body="${x}" aria-pressed="${bm === x}">${{ solida: 'Sólida', transparente: 'Transparente', oculta: 'Oculta' }[x]}</button>`).join('')}</div>
   <div class="grid2" style="margin-top:6px">
     <button class="btn ${removed ? '' : 'pri'}" data-q="hood">${removed ? 'Recolocar capô' : 'Remover capô'}</button>
     <button class="btn" data-q="structure">Modo estrutural</button>
     <button class="btn" data-q="isoEngine">Motor como conjunto</button>
     <button class="btn" data-q="doors">Portas e para-choques</button>
   </div>
-  <p class="note">Cotas do MAN (PDF 251): 3735 × 1614 × 1445 mm, entre-eixos 2360 mm, bitolas 1388 / 1378 mm, pneus 155/80 R13. ${chip('CONFIRMADA')} Superfícies da carroceria: ${chip('APROXIMADA')}.</p>`;
+  <h3>Cor</h3>${paints}`;
 }
 
 function systemsBlock() {
-  return `<h3>Sistemas</h3>${ALL_SYS.map(s => `<div class="sys"><span>${esc(SYSTEM_LABEL[s])}</span>
+  return ALL_SYS.map(s => `<div class="sys"><span>${esc(SYSTEM_LABEL[s])}</span>
     <button data-sys-hide="${s}" aria-pressed="${!store.s.hiddenSystems.has(s)}" title="Visível">${store.s.hiddenSystems.has(s) ? '—' : 'ver'}</button>
-    <button data-sys-ghost="${s}" aria-pressed="${store.s.ghostSystems.has(s)}" title="Transparente">vidro</button></div>`).join('')}`;
+    <button data-sys-ghost="${s}" aria-pressed="${store.s.ghostSystems.has(s)}" title="Transparente">vidro</button></div>`).join('');
 }
 
 function explodeBlock(app: App) {
-  return `<h3>Vista explodida</h3>
-  <label class="rng">Separação <output>${Math.round(store.s.explode * 100)}%</output><input type="range" id="explode" min="0" max="1" step="0.01" value="${store.s.explode}"></label>
+  return `<label class="rng">Separação <output>${Math.round(store.s.explode * 100)}%</output><input type="range" id="explode" min="0" max="1" step="0.01" value="${store.s.explode}"></label>
   <div class="seg"><button data-xs="modo" aria-pressed="${app.explodeScope === 'modo'}">Conjunto do modo</button><button data-xs="tudo" aria-pressed="${app.explodeScope === 'tudo'}">Tudo</button></div>`;
 }
 
 function sectionBlock(app: App) {
   const s = store.s.section;
   const rng = s.axis === 'x' ? [-2, 2] : s.axis === 'y' ? [0, 1.5] : [-0.9, 0.9];
-  return `<h3>Corte técnico</h3>
-  <div class="seg"><button data-sec="on" aria-pressed="${s.on}">${s.on ? 'Ligado' : 'Desligado'}</button>${(['x', 'y', 'z'] as const).map(a => `<button data-ax="${a}" aria-pressed="${s.axis === a}">${{ x: 'Transversal', y: 'Horizontal', z: 'Longitudinal' }[a]}</button>`).join('')}</div>
+  return `<div class="seg"><button data-sec="on" aria-pressed="${s.on}">${s.on ? 'Ligado' : 'Desligado'}</button>${(['x', 'y', 'z'] as const).map(a => `<button data-ax="${a}" aria-pressed="${s.axis === a}">${{ x: 'Transversal', y: 'Horizontal', z: 'Longitudinal' }[a]}</button>`).join('')}</div>
   <label class="rng">Posição do plano <output>${s.offset.toFixed(2)} m</output><input type="range" id="secoff" min="${rng[0]}" max="${rng[1]}" step="0.005" value="${s.offset}"></label>
   <div class="seg"><button data-st="tudo" aria-pressed="${app.sectionTarget === 'tudo'}">Tudo</button><button data-st="sistema" aria-pressed="${app.sectionTarget === 'sistema'}">Sistema da peça</button><button data-st="peca" aria-pressed="${app.sectionTarget === 'peca'}">Só a peça</button></div>
   <div class="row" style="margin-top:6px"><button class="btn" data-sec="flip">Inverter lado</button></div>
@@ -129,7 +148,7 @@ function sectionBlock(app: App) {
 function workshopBlock(app: App) {
   const removed = [...store.s.removed];
   const pr = app.procedure ? PROCEDURES.find(p => p.id === app.procedure!.id) : null;
-  let html = `<h3>Modo</h3><div class="seg"><button data-g="1" aria-pressed="${guided}">Guiada</button><button data-g="0" aria-pressed="${!guided}">Livre</button></div>`;
+  let html = `<div class="seg"><button data-g="1" aria-pressed="${guided}">Guiada</button><button data-g="0" aria-pressed="${!guided}">Livre</button></div>`;
   if (guided) {
     if (pr && app.procedure) {
       const st = pr.steps[app.procedure.step];
@@ -161,22 +180,8 @@ function libraryBlock() {
     a.push({ id: p.id, name: p.name });
     bySys.set(p.system, a);
   }
-  return `<h3>Biblioteca (${registry.parts.size} peças)</h3>
-  <input id="libf" type="search" placeholder="Filtrar" value="${esc(libFilter)}" style="width:100%;height:36px;border-radius:8px;border:1px solid var(--line2);background:#121316;padding:0 10px;font-size:16px">
+  return `<input id="libf" type="search" placeholder="Filtrar" value="${esc(libFilter)}" style="width:100%;height:36px;border-radius:8px;border:1px solid var(--line2);background:#121316;padding:0 10px;font-size:16px">
   ${[...bySys].map(([s, list]) => `<details class="tree" ${f ? 'open' : ''}><summary>${esc(SYSTEM_LABEL[s as SystemId] ?? s)} <small style="color:var(--mut)">${list.length}</small></summary><div class="list">${list.sort((a, b) => a.name.localeCompare(b.name)).map(x => `<button data-sel="${esc(x.id)}" class="${store.s.selected === x.id ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div></details>`).join('')}`;
-}
-
-function routesBlock(app: App) {
-  const r = app.route ? ROUTES.find(x => x.id === app.route!.id) : null;
-  if (r && app.route) {
-    const st = r.steps[app.route.step];
-    return `<h3>${esc(r.title)} · ${app.route.step + 1}/${r.steps.length}</h3>
-    <div class="spec"><b>${esc(st.title)}</b><p class="p" style="margin:6px 0 0;font-size:13.5px">${esc(st.text)}</p></div>
-    <div class="grid2"><button class="btn" data-rt="prev" ${app.route.step === 0 ? 'disabled' : ''}>Anterior</button><button class="btn pri" data-rt="next">${app.route.step === r.steps.length - 1 ? 'Concluir' : 'Próximo'}</button></div>
-    <div class="row" style="margin-top:6px"><button class="btn" data-rt="exit">Voltar aos roteiros</button></div>`;
-  }
-  return `<h3>Roteiros de aprendizado</h3><div class="list">${ROUTES.map(x => `<button data-route="${x.id}">${esc(x.title)}<small>${x.steps.length} passos</small></button>`).join('')}</div>
-  <p class="note">Cada passo move a câmera, destaca as peças e comanda a simulação. Para estudar uma peça em 7 níveis, selecione-a e abra a aba Aprender da ficha.</p>`;
 }
 
 function bindLeft(app: App, el: HTMLElement) {
@@ -190,6 +195,7 @@ function bindLeft(app: App, el: HTMLElement) {
     renderLeft(app);
   });
   on('[data-q]', b => quick(app, b.dataset.q!));
+  on('[data-paint]', b => { const p = PAINTS.find(x => x.id === b.dataset.paint); if (p) { setPaint(p.hex); renderLeft(app); } });
   on('[data-sys-hide]', b => { const s = b.dataset.sysHide as SystemId; const h = store.s.hiddenSystems; h.has(s) ? h.delete(s) : h.add(s); renderLeft(app); });
   on('[data-sys-ghost]', b => { const s = b.dataset.sysGhost as SystemId; const h = store.s.ghostSystems; h.has(s) ? h.delete(s) : h.add(s); renderLeft(app); });
   on('[data-xs]', b => { app.explodeScope = b.dataset.xs as any; renderLeft(app); });
@@ -208,15 +214,7 @@ function bindLeft(app: App, el: HTMLElement) {
   on('[data-cascade]', b => { app.removePart(b.dataset.cascade!, true); renderLeft(app); });
   on('[data-back]', b => { app.restorePart(b.dataset.back!); renderLeft(app); });
   on('[data-sel]', b => app.select(b.dataset.sel!, { frame: true }));
-  on('[data-route]', b => { app.route = { id: b.dataset.route!, step: 0 }; applyRoute(app); renderLeft(app); });
-  on('[data-rt]', b => {
-    const r = ROUTES.find(x => x.id === app.route?.id);
-    if (!r || !app.route) return;
-    if (b.dataset.rt === 'exit') { app.route = null; app.routeGhost.clear(); store.s.flowPath = []; }
-    else if (b.dataset.rt === 'next') { if (app.route.step >= r.steps.length - 1) { app.route = null; app.routeGhost.clear(); toast('Roteiro concluído.'); } else { app.route.step++; applyRoute(app); } }
-    else { app.route.step--; applyRoute(app); }
-    renderLeft(app);
-  });
+  bindLearn(app, el);
   const ex = el.querySelector<HTMLInputElement>('#explode');
   if (ex) ex.oninput = () => { store.s.explode = +ex.value; ex.previousElementSibling!.textContent = Math.round(+ex.value * 100) + '%'; };
   const so = el.querySelector<HTMLInputElement>('#secoff');
@@ -263,29 +261,6 @@ function applyStep(app: App, back = false) {
   if (st.focus?.length) app.select(st.focus[0]);
 }
 
-function applyRoute(app: App) {
-  const r = ROUTES.find(x => x.id === app.route!.id)!;
-  const st = r.steps[app.route!.step];
-  if (app.route!.step === 0 && store.s.mode !== 'aprendizado') { /* mantém */ }
-  // o roteiro usa a visibilidade do modo correspondente, mas permanece no painel de aprendizado
-  const def = MODES.find(m => m.id === r.mode)!;
-  store.s.hiddenSystems = new Set(def.hide);
-  store.s.ghostSystems = new Set(def.ghost);
-  if (r.mode === 'motor') { store.s.mode = 'aprendizado'; }
-  store.set('flowPath', st.focus ?? []);
-  app.runActions(st.action);
-  if (st.view) app.view(st.view);
-  if (st.focus?.length) app.select(st.focus[0]);
-}
-
-export function startRoute(app: App, id: string) {
-  if (store.s.mode !== 'aprendizado') app.setMode('aprendizado');
-  app.route = { id, step: 0 };
-  applyRoute(app);
-  renderLeft(app);
-  renderConsole(app);
-}
-
 export function startProcedure(app: App, id: string) {
   if (store.s.mode !== 'oficina') app.setMode('oficina');
   guided = true;
@@ -298,7 +273,8 @@ export function startProcedure(app: App, id: string) {
 // ------------------------------------------------------------------ console
 let conMode = '';
 export function renderConsole(app: App) {
-  const el = $('#console');
+  const el = $('#consoleBody');
+  const box = $('#console');
   const m = store.s.mode;
   conMode = m;
   const sim = store.s.sim;
@@ -314,13 +290,13 @@ export function renderConsole(app: App) {
   if (m === 'veiculo') {
     const ids = ['veic.codigo_carroceria', 'veic.codigo_motor', 'motor.cilindrada', 'motor.potencia', 'motor.torque', 'peso.ordem_marcha', 'desemp.vmax', 'veic.ano'];
     html = `<div class="read">${ids.map(i => { const s = spec(i)!; return `<div><small>${esc(s.label)} ${chip(s.status)}</small><b style="font-size:13.5px;white-space:normal">${esc(s.value)}${s.unit ? ' ' + esc(s.unit) : ''}</b></div>`; }).join('')}</div>`;
-  } else if (m === 'motor' || (m === 'aprendizado' && app.route && ROUTES.find(r => r.id === app.route!.id)?.mode === 'motor')) {
+  } else if (m === 'motor' || (m === 'aprendizado' && lessonWantsEngine(app))) {
     html = `<div class="con"><div class="con-c">
       ${rng('rpm', 'Rotação simulada (bancada)', 0, 6500, 10, sim.targetRpm, sim.targetRpm + ' rpm')}
       ${speeds}
       ${rng('crank', 'Ângulo manual do virabrequim', 0, 720, 1, sim.manualCrank ?? 0, sim.manualCrank === null ? 'livre' : sim.manualCrank + '°')}
       <div class="row"><button class="btn" data-a="free">Liberar ângulo</button><button class="btn" data-a="tdc">PMS cil. 1 (combustão)</button></div>
-    </div><div><div class="read" id="r-eng"></div><div id="cyls" style="margin-top:8px"></div></div></div>`;
+    </div><div><div class="read" id="r-eng"></div><div id="cyls" style="margin-top:8px"></div><div id="livebox" class="live"></div></div></div>`;
   } else if (m === 'transmissao' || m === 'funcionamento' || m === 'aprendizado') {
     html = `<div class="con"><div class="con-c">
       ${m !== 'transmissao' ? states : `<div class="states">${[['lenta', 'Motor em lenta'], ['acelerando', 'Acelerar'], ['desligado', 'Desligar']].map(([s, l]) => `<button class="btn" data-state="${s}" aria-pressed="${sim.state === s}">${l}</button>`).join('')}</div>`}
@@ -328,7 +304,7 @@ export function renderConsole(app: App) {
       <div class="seg"><button data-cl="0">Solto</button><button data-cl="0.55">Parcial</button><button data-cl="1">No fundo</button></div>
       ${m === 'transmissao' ? rng('rpm', 'Rotação alvo (acelerador automático)', 800, 6000, 10, sim.targetRpm, sim.targetRpm + ' rpm') : rng('thr', 'Acelerador', 0, 1, 0.01, sim.throttle, Math.round(sim.throttle * 100) + '%')}
       <div class="row" style="align-items:flex-start;gap:14px">${gearBtns()}<div style="flex:1;min-width:120px">${rng('brake', 'Freio', 0, 1, 0.01, sim.brakePedal, Math.round(sim.brakePedal * 100) + '%')}${rng('steer', 'Volante', -1, 1, 0.01, sim.steer, Math.round(sim.steer * 100) + '%')}</div></div>
-    </div><div><div class="read" id="r-drv"></div><div class="path" id="tpath"></div><div class="note" id="drvnote"></div></div></div>`;
+    </div><div><div class="read" id="r-drv"></div><div class="path" id="tpath"></div><div class="note" id="drvnote"></div><div id="livebox" class="live"></div></div></div>`;
   } else if (m === 'suspensao') {
     html = `<div class="con"><div class="con-c">${rng('bump', 'Curso da suspensão (compressão / extensão)', -1, 1, 0.01, sim.bump, Math.round(sim.bump * 100) + '%')}${rng('steer', 'Esterçamento', -1, 1, 0.01, sim.steer, Math.round(sim.steer * 100) + '%')}<div class="row"><button class="btn" data-a="bumpdemo">Passar numa lombada</button></div></div><div><div class="read" id="r-sus"></div><p class="note">McPherson na frente e eixo de torção atrás (MAN PDF 244) ${chip('CONFIRMADA')}. Rigidez, comprimento das molas e curso real ${chip('DESCONHECIDA')}: o movimento é cinemático e ilustrativo.</p></div></div>`;
   } else if (m === 'freios') {
@@ -337,8 +313,20 @@ export function renderConsole(app: App) {
     html = `<div class="con"><div class="con-c"><div class="states">${[['desligado', 'Desligado'], ['ignicao', 'Ignição'], ['lenta', 'Marcha lenta'], ['acelerando', 'Acelerar']].map(([s, l]) => `<button class="btn" data-state="${s}" aria-pressed="${sim.state === s}">${l}</button>`).join('')}</div>${rng('rpm', 'Rotação alvo', 800, 6000, 10, sim.targetRpm, sim.targetRpm + ' rpm')}${speeds}</div><div><div class="read" id="r-flu"></div><p class="note">Temperatura de abertura do termostato e acionamento da ventoinha não documentados ${chip('DESCONHECIDA')}: a simulação usa ~87 °C e 97/92 °C apenas para ilustrar os estados frio, aquecimento, operação e ventoinha.</p></div></div>`;
   }
   el.innerHTML = html;
-  el.hidden = !html;
+  box.hidden = !html;
+  $('#consoleT').textContent = m === 'veiculo' ? 'Ficha técnica' : m === 'aprendizado' ? 'Dirigir e experimentar' : 'Simulação';
   bindConsole(app, el);
+}
+
+/** Mantém os controles deslizantes em dia quando o carro é dirigido pelo teclado. */
+function syncSliders(f: SimFrame) {
+  const i = f.inputs;
+  for (const [id, v, t] of [['thr', i.throttle, Math.round(i.throttle * 100) + '%'], ['brake', i.brakePedal, Math.round(i.brakePedal * 100) + '%'], ['steer', i.steer, Math.round(i.steer * 100) + '%'], ['clutch', i.clutchPedal, pedalTxt(i.clutchPedal)]] as const) {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    if (!el || document.activeElement === el || Math.abs(+el.value - v) < 0.005) continue;
+    el.value = String(v);
+    const o = document.getElementById(id + '-o'); if (o) o.textContent = t;
+  }
 }
 
 function pedalTxt(v: number) { return v < 0.05 ? 'solto' : v > 0.92 ? 'no fundo' : Math.round(v * 100) + '%'; }
@@ -384,6 +372,8 @@ export function updateConsole(app: App, f: SimFrame) {
   last = now;
   const m = conMode;
   const d = f.drive;
+  updateLive(app, f);
+  syncSliders(f);
   const set = (id: string, html: string) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
   const r = (l: string, v: string, hot = false) => `<div><small>${l}</small><b class="${hot ? 'hot' : ''}">${v}</b></div>`;
   if (document.getElementById('r-eng')) {
@@ -420,3 +410,4 @@ export function updateConsole(app: App, f: SimFrame) {
     set('r-flu', r('Líquido', fl.coolantTemp.toFixed(0) + ' °C', true) + r('Estado', stage) + r('Termostato', Math.round(fl.thermostatOpen * 100) + '% aberto') + r('Ventoinha', fl.fanOn ? 'ligada' : 'desligada') + r('Pressão de óleo (rel.)', Math.round(fl.oilPressure * 100) + '%') + r('Bomba de combustível', fl.fuelPumpOn ? 'ligada' : 'desligada'));
   }
 }
+

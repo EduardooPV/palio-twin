@@ -2,9 +2,32 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Palio EDX gêmeo mecânico</title>
-<meta name="claude:search" content="Laboratório 3D interativo de um Fiat Palio 1997 1.0 EDX de quatro portas: carroceria removível, motor com pistões, bielas, virabrequim e válvulas animados nos quatro tempos, embreagem com pedal, câmbio de 5 marchas e diferencial com as relações do manual, suspensão, freios, fluidos e oficina de desmontagem guiada. Interface escura de software de engenharia com destaques âmbar, fichas técnicas com fontes e níveis de confiança. Gêmeo digital, simulador mecânico, vista explodida, cortes técnicos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Palio 1.0 1997 EDX</title>
+<meta name="description" content="Gêmeo digital 3D do Fiat Palio 1.0 1997 EDX: explore motor, câmbio, suspensão, freios e fluidos, desmonte peça por peça e aprenda mecânica do zero ao avançado enquanto dirige, acelera e freia.">
+<meta name="theme-color" content="#0b0c0e">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://palio-twin.vercel.app/">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="icon" type="image/png" sizes="64x64" href="./favicon-64.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Palio 1.0 1997 EDX">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Palio 1.0 1997 EDX · gêmeo mecânico 3D">
+<meta property="og:description" content="Explore o motor, o câmbio, a suspensão e os freios de um Fiat Palio 1.0 1997 EDX em 3D. Desmonte peça por peça, ouça o motor e aprenda mecânica do zero ao avançado.">
+<meta property="og:url" content="https://palio-twin.vercel.app/">
+<meta property="og:image" content="https://palio-twin.vercel.app/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Fiat Palio 1.0 1997 EDX em 3D, com o motor e o câmbio à mostra">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Palio 1.0 1997 EDX · gêmeo mecânico 3D">
+<meta name="twitter:description" content="Explore o motor, o câmbio, a suspensão e os freios de um Fiat Palio 1.0 1997 EDX em 3D. Desmonte peça por peça, ouça o motor e aprenda mecânica do zero ao avançado.">
+<meta name="twitter:image" content="https://palio-twin.vercel.app/og.png">
+<meta name="twitter:image:alt" content="Fiat Palio 1.0 1997 EDX em 3D, com o motor e o câmbio à mostra">
+<meta name="claude:search" content="Laboratório 3D interativo de um Fiat Palio 1997 1.0 EDX de cinco portas (hatch): carroceria removível, motor com pistões, bielas, virabrequim e válvulas animados nos quatro tempos, embreagem com pedal, câmbio de 5 marchas e diferencial com as relações do manual, suspensão, freios, fluidos, som do motor e oficina de desmontagem guiada. Curso de mecânica do zero ao avançado. Gêmeo digital, simulador mecânico, vista explodida, cortes técnicos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
@@ -14,37 +37,39 @@
 <div id="app">
   <div id="view"></div>
   <div id="boot">
-    <div class="boot-t">Fiat Palio 1997 · 1.0 EDX 4 portas</div>
+    <div class="boot-t">Palio 1.0 1997 EDX</div>
     <div class="boot-s" id="boot-msg">Montando o veículo…</div>
   </div>
 
   <header id="top">
-    <div class="brand">
-      <div class="brand-t">Palio 1997 <span>1.0 EDX</span></div>
-      <div class="brand-s">Gêmeo mecânico digital · motor 178A3011 · IAW-1G7</div>
-    </div>
     <nav id="modes" class="scroll" aria-label="Modos"></nav>
     <div class="search">
-      <input id="q" type="search" placeholder="Buscar peça ou perguntar: onde fica o alternador?" autocomplete="off" aria-label="Busca global">
+      <input id="q" type="search" placeholder="Buscar peça ou perguntar…" autocomplete="off" aria-label="Busca global">
       <div id="qres" class="qres" hidden></div>
     </div>
+    <div class="tb" id="tb" role="toolbar" aria-label="Opções">
+      <button data-tb="scene" aria-label="Cenário" data-tip="Cenário"><svg viewBox="0 0 24 24"><path d="M3 18l5-7 4 5 3-4 6 6z"/><circle cx="17" cy="7" r="2"/></svg></button>
+      <button data-tb="sound" aria-label="Som" data-tip="Som" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12" class="w"/></svg></button>
+      <button data-tb="panels" aria-label="Painéis" data-tip="Painéis"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 14h6"/></svg></button>
+      <button id="docsBtn" aria-label="Base técnica e fontes" data-tip="Base técnica e fontes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500v.01"/></svg></button>
+    </div>
   </header>
+  <div id="pop" class="panel pop" hidden></div>
 
-  <aside id="left" class="panel"></aside>
-  <aside id="right" class="panel" hidden></aside>
+  <aside id="left" class="panel dock">
+    <div class="phead"><span class="pt" id="leftT">Controles</span><button class="pbtn" data-col="left" aria-label="Recolher controles" title="Recolher">‹</button></div>
+    <div class="pbody" id="leftBody"></div>
+  </aside>
+  <aside id="right" class="panel dock" hidden></aside>
 
   <div id="tools" class="panel tools" role="toolbar" aria-label="Ferramentas"></div>
-  <section id="console" class="panel"></section>
+  <section id="console" class="panel dock" hidden>
+    <div class="phead"><span class="pt" id="consoleT">Simulação</span><button class="pbtn" data-col="console" aria-label="Recolher simulação" title="Recolher">⌄</button></div>
+    <div class="pbody" id="consoleBody"></div>
+  </section>
+  <button id="uiShow" class="uishow" hidden aria-label="Mostrar a interface" title="Mostrar a interface (U)">Mostrar interface</button>
   <nav class="mtabs" id="mtabs" aria-label="Painéis"><button data-p="left" aria-pressed="true">Controles</button><button data-p="console" aria-pressed="false">Simulação</button><button data-p="none" aria-pressed="false">Só o 3D</button></nav>
-
-  <footer id="status">
-    <span id="fid" class="fid"></span>
-    <span class="legend">
-      <i class="st st-CONFIRMADA">confirmada</i><i class="st st-CORROBORADA">corroborada</i><i class="st st-INFERIDA">inferida</i><i class="st st-APROXIMADA">aproximada</i><i class="st st-DESCONHECIDA">desconhecida</i>
-    </span>
-    <button id="docsBtn" class="link">Base técnica e fontes</button>
-    <span id="fps" class="mono"></span>
-  </footer>
+  <span id="fps" class="mono" aria-hidden="true"></span>
 
   <div id="docs" class="overlay" hidden>
     <div class="ov-card">

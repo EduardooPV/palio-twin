@@ -32,6 +32,7 @@ export class Engine3D {
   private tween: { from: THREE.Vector3; to: THREE.Vector3; tf: THREE.Vector3; tt: THREE.Vector3; t: number; dur: number; fov0: number; fov1: number } | null = null;
   sectionHelper: THREE.Mesh;
   floor: THREE.Group;
+  lights!: { key: THREE.DirectionalLight; rim: THREE.DirectionalLight; hemi: THREE.HemisphereLight };
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -64,7 +65,9 @@ export class Engine3D {
     const rim = new THREE.DirectionalLight(0xffcf9e, 0.35);
     rim.position.set(-5, 3, -4);
     this.scene.add(rim);
-    this.scene.add(new THREE.HemisphereLight(0x9aa4ad, 0x141210, 0.35));
+    const hemi = new THREE.HemisphereLight(0x9aa4ad, 0x141210, 0.35);
+    this.scene.add(hemi);
+    this.lights = { key, rim, hemi };
 
     this.floor = this.makeFloor();
     this.scene.add(this.floor);
@@ -86,14 +89,17 @@ export class Engine3D {
   private makeFloor() {
     const g = new THREE.Group();
     // piso grafite com grade técnica
+    const bench = new THREE.Group();
+    bench.name = 'grid';
+    g.add(bench);
     const grid = new THREE.GridHelper(40, 80, 0x3a2f22, 0x1c1d20);
     (grid.material as THREE.Material).transparent = true;
     (grid.material as THREE.Material).opacity = 0.75;
     grid.position.y = 0.0005;
-    g.add(grid);
+    bench.add(grid);
     const fine = new THREE.GridHelper(8, 80, 0x24262a, 0x18191c);
     fine.position.y = 0.0008;
-    g.add(fine);
+    bench.add(fine);
     // sombra de contato radial (barata, sem shadow map)
     const cv = document.createElement('canvas');
     cv.width = cv.height = 128;
@@ -111,12 +117,28 @@ export class Engine3D {
     return g;
   }
 
+  envIntensity(v: number) { (this.scene as any).environmentIntensity = v; }
+
+  insets = { l: 0, r: 0, t: 0, b: 0 };
+  setInsets(l: number, r: number, t: number, b: number) {
+    const i = this.insets;
+    if (Math.abs(i.l - l) + Math.abs(i.r - r) + Math.abs(i.t - t) + Math.abs(i.b - b) < 6) return;
+    i.l = l; i.r = r; i.t = t; i.b = b;
+    this.resize();
+  }
+
   resize() {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // tela estreita: o painel inferior cobre a parte de baixo, então a imagem sobe
-    if (w <= 820) this.camera.setViewOffset(w, h, 0, h * 0.17, w, h); else this.camera.clearViewOffset();
+    if (w <= 820) this.camera.setViewOffset(w, h, 0, h * 0.17, w, h);
+    else {
+      // centraliza o carro na área livre entre os painéis
+      const { l, r, t, b } = this.insets;
+      const dx = (l - r) / 2, dy = (t - b) / 2;
+      if (Math.abs(dx) + Math.abs(dy) < 2) this.camera.clearViewOffset(); else this.camera.setViewOffset(w, h, -dx, -dy, w, h);
+    }
     this.camera.updateProjectionMatrix();
   }
 

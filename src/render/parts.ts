@@ -90,6 +90,10 @@ export interface VisualState {
   hiddenSystems: Set<string>;
   ghostSystems: Set<string>;
   isolated: Set<string> | null;
+  /** peças que ficam sólidas e visíveis mesmo que o sistema esteja oculto ou em vidro (aulas) */
+  solid: Set<string>;
+  /** peças em ação agora (verde) */
+  live: Set<string>;
   pulse: number;
 }
 
@@ -97,17 +101,21 @@ const ACC = new THREE.Color(ACCENT);
 const REL = new THREE.Color(0xff6a1a);
 const FLOW = new THREE.Color(0xffd27a);
 const HOV = new THREE.Color(0xffffff);
+const LIVE = new THREE.Color(0x3ddc84);
 
 export function applyVisuals(idx: PartIndex, v: VisualState) {
   for (const h of idx.map.values()) {
-    const hidden = v.hidden.has(h.id) || v.hiddenSystems.has(h.system) || (v.isolated !== null && !v.isolated.has(h.id));
+    const solid = v.solid.has(h.id);
+    const hidden = v.hidden.has(h.id) || (v.hiddenSystems.has(h.system) && !solid) || (v.isolated !== null && !v.isolated.has(h.id));
     h.outer.visible = !hidden;
-    const ghost = !hidden && (v.ghost.has(h.id) || v.ghostSystems.has(h.system));
+    const ghost = !hidden && !solid && (v.ghost.has(h.id) || v.ghostSystems.has(h.system));
     for (const m of h.meshes) {
       m.userData.ghost = ghost;
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       for (const mm of mats as THREE.MeshPhysicalMaterial[]) {
         if (!mm.userData) continue;
+        // `transparent` entra na chave do programa (define OPAQUE): ao trocar é preciso recompilar
+        if (!!mm.userData.wasGhost !== ghost) { mm.userData.wasGhost = ghost; mm.needsUpdate = true; }
         if (ghost) {
           // uma passada só: dupla face transparente custaria o dobro de desenho
           mm.transparent = true; mm.opacity = 0.1; mm.depthWrite = false; mm.forceSinglePass = true;
@@ -119,6 +127,7 @@ export function applyVisuals(idx: PartIndex, v: VisualState) {
         mm.emissiveIntensity = 1;
         if (h.id === v.selected) { mm.emissive.copy(ACC); mm.emissiveIntensity = 0.42 + 0.12 * Math.sin(v.pulse * 4); if (ghost) { mm.opacity = 0.5; } }
         else if (v.flow.has(h.id)) { mm.emissive.copy(FLOW); mm.emissiveIntensity = 0.25 + 0.2 * Math.sin(v.pulse * 5); if (ghost) mm.opacity = 0.35; }
+        else if (v.live.has(h.id)) { mm.emissive.copy(LIVE); mm.emissiveIntensity = 0.3 + 0.15 * Math.sin(v.pulse * 6); if (ghost) mm.opacity = 0.4; }
         else if (v.related.has(h.id)) { mm.emissive.copy(REL); mm.emissiveIntensity = 0.3; if (ghost) mm.opacity = 0.35; }
         else if (h.id === v.hover) { mm.emissive.copy(HOV); mm.emissiveIntensity = 0.1; }
       }

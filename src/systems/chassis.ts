@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { BuildCtx, SimFrame, SystemModule } from './contract';
 import type { Dependency, PartInfo, Relation, SourceRef, Status, SystemId } from '../core/types';
 import { GEO, L } from '../data/layout';
+import { CHASSIS_PARTS, CHASSIS_RELATIONS, CHASSIS_DEPS } from '../data/chassis-info';
 import { V, lathe, spring, smoothShape, polyShape, plate, tube, rod, paramSurface, merge, rbox, cyl, cylZ, cylX, gear, warpShape } from '../render/geo/helpers';
 
 type Side = 1 | -1;
@@ -390,7 +391,7 @@ function buildWheel(ctx: BuildCtx, parent: THREE.Object3D, id: string, center: V
   ]);
   ctx.mesh(w, valve, 'rubber', { name: 'válvula de enchimento' });
   const hc = hubcapGeo(center);
-  ctx.mesh(w, hc.cap, 'greyPlastic', { name: 'calota (desenho APROXIMADO)', color: 0xb4b8bd });
+  ctx.mesh(w, hc.cap, 'steel', { name: 'calota (desenho APROXIMADO)', color: 0x9096a0 });
   ctx.mesh(w, hc.dark, 'blackPlastic', { name: 'aberturas e emblema da calota' });
   return w;
 }
@@ -1401,9 +1402,9 @@ function update(f: SimFrame) {
 // =====================================================================================
 // Fichas técnicas
 // =====================================================================================
-const PARTS: PartInfo[] = [];
-const RELATIONS: Relation[] = [];
-const DEPS: Dependency[] = [];
+const PARTS: PartInfo[] = CHASSIS_PARTS;
+const RELATIONS: Relation[] = CHASSIS_RELATIONS;
+const DEPS: Dependency[] = CHASSIS_DEPS;
 
 export const chassisModule: SystemModule = {
   id: 'chassis',
